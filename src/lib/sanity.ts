@@ -12,7 +12,9 @@ export const sanity = sanityConfigured
       projectId,
       dataset,
       apiVersion: '2026-01-01',
-      useCdn: true,
+      // Off so a build triggered right after a Publish in Sanity gets the
+      // fresh content, not a copy cached a moment before the edit.
+      useCdn: false,
     })
   : null;
 
