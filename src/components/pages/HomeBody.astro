@@ -1,0 +1,160 @@
+---
+// Home page (Figma: sturnell_desktop-home-alt / sturnell_mobile_home).
+// Desktop: the five postcards slide right-to-left behind the S-mark.
+// Mobile: a 2:3 background slideshow with the S-mark on top.
+import MurmurationMark from '../MurmurationMark.astro';
+import PostcardMarquee from '../PostcardMarquee.astro';
+import MobileSlides from '../MobileSlides.astro';
+import { fetchSanity } from '../../lib/sanity';
+import { IMAGE_FIELDS, type SanityImage } from '../../lib/image';
+
+export interface Props {
+  locale: 'en' | 'mt';
+}
+const { locale } = Astro.props;
+
+interface HomeContent {
+  headline: string | null;
+  postcards: SanityImage[] | null;
+  mobileSlides: SanityImage[] | null;
+}
+
+const fallback: HomeContent = {
+  headline: locale === 'en' ? 'Where brands become experiences' : 'Fejn il-brands isiru esperjenzi',
+  postcards: [],
+  mobileSlides: [],
+};
+
+const content = await fetchSanity<HomeContent>(
+  `*[_type == "home"][0]{
+    "headline": headline.${locale},
+    "postcards": postcards[]{ ${IMAGE_FIELDS} },
+    "mobileSlides": mobileSlides[]{ ${IMAGE_FIELDS} }
+  }`,
+  fallback
+);
+const headline = content.headline || fallback.headline!;
+---
+
+<section class="home">
+  <div class="home__scene">
+    <div class="home__carousel">
+      <PostcardMarquee postcards={content.postcards ?? []} headline={headline} />
+    </div>
+
+    <!-- The S-mark sits fixed over the carousel and does not scroll with it.
+         It's rendered large and allowed to spill over the nav so the
+         murmuration has room to fly; the overlay ignores the pointer and a
+         normal-sized hit-zone forwards hover to it (see script below). -->
+    <div class="home__mark-overlay">
+      <MurmurationMark class="home__mark" />
+    </div>
+    <div class="home__mark-hitzone" data-mark-hitzone aria-hidden="true"></div>
+  </div>
+
+  <div class="home__scene-mobile">
+    <MobileSlides slides={content.mobileSlides ?? []}>
+      <MurmurationMark class="home__mobile-mark" />
+    </MobileSlides>
+    <p class="home__mobile-headline">{headline}</p>
+  </div>
+</section>
+
+<script>
+  const hitzone = document.querySelector<HTMLElement>('[data-mark-hitzone]');
+  const markRoot = document.querySelector<HTMLElement>('.home__mark[data-s-mark]');
+
+  if (hitzone && markRoot) {
+    hitzone.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') {
+        markRoot.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+      }
+    });
+    hitzone.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') {
+        markRoot.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+      }
+    });
+  }
+</script>
+
+<style>
+  .home__scene {
+    position: relative;
+  }
+
+  .home__carousel {
+    padding: clamp(48px, 12.6vw, 222px) 0 clamp(48px, 10vw, 180px);
+  }
+
+  .home__mark-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: clamp(920px, 76vw, 1280px);
+    aspect-ratio: 313 / 682;
+    z-index: 20;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  .home__mark-hitzone {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: clamp(230px, 19vw, 320px);
+    aspect-ratio: 313 / 682;
+    z-index: 21;
+    pointer-events: auto;
+  }
+
+  /* :global() because the class is forwarded into MurmurationMark, whose
+     root only carries its own style scope (Astro scoped-CSS gotcha). */
+  :global(.home__mark.home__mark) {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: 17.9% !important;
+    height: auto !important;
+    z-index: 2 !important;
+    pointer-events: none !important;
+  }
+
+  .home__scene-mobile {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    .home__scene {
+      display: none;
+    }
+
+    .home__scene-mobile {
+      display: block;
+    }
+
+    :global(.home__mobile-mark.home__mobile-mark) {
+      position: absolute;
+      left: 50%;
+      top: 47%;
+      transform: translate(-50%, -50%);
+      width: 13.4%;
+      z-index: 2;
+    }
+
+    .home__mobile-headline {
+      margin: 0;
+      padding: 48px 24px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 34px;
+      line-height: 0.9;
+      text-align: center;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+  }
+</style>

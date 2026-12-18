@@ -1,5 +1,7 @@
 ---
 import { fetchSanity, sanityConfigured } from '../../lib/sanity';
+import SanityImage from '../SanityImage.astro';
+import { IMAGE_FIELDS, RATIO, type SanityImage as Img } from '../../lib/image';
 
 export interface Props {
   locale: 'en' | 'mt';
@@ -10,14 +12,14 @@ interface Project {
   slug: string;
   title: string;
   client: string;
-  thumbnailUrl: string | null;
+  thumbnail: Img | null;
 }
 
 const fallback: Project[] = [1, 2, 3, 4, 5, 6].map((n) => ({
   slug: `project-${n}`,
   title: 'Project Name',
   client: 'Client',
-  thumbnailUrl: null,
+  thumbnail: null,
 }));
 
 const projects = sanityConfigured
@@ -26,7 +28,7 @@ const projects = sanityConfigured
         "slug": slug.current,
         "title": title.${locale},
         "client": client.${locale},
-        "thumbnailUrl": thumbnail.asset->url
+        "thumbnail": thumbnail{ ${IMAGE_FIELDS} }
       }`,
       fallback
     )
@@ -40,7 +42,15 @@ const workHref = locale === 'en' ? '/work' : '/mt/work';
   <div class="work__grid">
     {list.map((project) => (
       <a href={`${workHref}/${project.slug}`} class="work__card">
-        <div class="work__image" style={project.thumbnailUrl ? `background-image:url(${project.thumbnailUrl})` : undefined} />
+        <div class="work__image">
+          <SanityImage
+            image={project.thumbnail}
+            ratio={RATIO.thumb}
+            widths={[400, 706, 1040, 1400]}
+            sizes="(max-width: 900px) 92vw, 30vw"
+            alt=""
+          />
+        </div>
         <div class="work__caption">
           <p class="work__client">{project.client || 'Client'}</p>
           <p class="work__title">{project.title || 'Project Name'}</p>
@@ -66,7 +76,7 @@ const workHref = locale === 'en' ? '/work' : '/mt/work';
   .work__card {
     position: relative;
     display: block;
-    aspect-ratio: 520 / 380;
+    aspect-ratio: 7 / 5; /* Figma 520×371 desktop, 353×252 mobile */
     border-radius: 10px;
     border: 2px solid var(--ink);
     overflow: hidden;
@@ -76,13 +86,14 @@ const workHref = locale === 'en' ? '/work' : '/mt/work';
   .work__image {
     position: absolute;
     inset: 0;
-    background: var(--placeholder) center / cover no-repeat;
+    background: var(--placeholder);
   }
 
   .work__caption {
     position: absolute;
     inset: auto 0 0 0;
     padding: 16px 24px;
+    z-index: 1;
     background: rgba(255, 255, 255, 0.6);
     backdrop-filter: blur(6px);
     transform: translateY(100%);

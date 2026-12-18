@@ -34,6 +34,26 @@ const { title, description, locale, path } = Astro.props;
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+
+<style>
+  /* Pinned "reveal" footer: the footer is fixed to the viewport bottom
+     (see SiteFooter.astro) and page content scrolls over it. main gets
+     its own stacking context and an opaque background so it visually
+     covers the footer until the page is scrolled all the way down, at
+     which point the bottom margin here lets the footer show through. */
+  main {
+    position: relative;
+    z-index: 1;
+    background: var(--paper);
+    margin-bottom: var(--footer-height);
+  }
+
+  @media (max-width: 900px) {
+    main {
+      margin-bottom: 110px;
+    }
+  }
+</style>
   </head>
   <body>
     <NavMenu locale={locale} path={path} />
@@ -43,3 +63,4 @@ const { title, description, locale, path } = Astro.props;
     <SiteFooter locale={locale} />
   </body>
 </html>
+

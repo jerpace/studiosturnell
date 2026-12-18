@@ -2,13 +2,14 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ProjectBody from '../../components/pages/ProjectBody.astro';
 import { sanity, sanityConfigured } from '../../lib/sanity';
+import { IMAGE_FIELDS, type SanityImage } from '../../lib/image';
 
 interface ProjectDoc {
   slug: string;
   title: string;
   description: string | null;
-  heroUrl: string | null;
-  overlayUrls: string[];
+  hero: SanityImage | null;
+  gallery: SanityImage[] | null;
 }
 
 export async function getStaticPaths() {
@@ -17,8 +18,8 @@ export async function getStaticPaths() {
     title: 'Project Name',
     description:
       'Project details go here once this project is filled out in the Studio — client background, the brief, and the thinking behind the work.',
-    heroUrl: null,
-    overlayUrls: [],
+    hero: null,
+    gallery: [],
   }));
 
   let projects: ProjectDoc[] = fallbackProjects;
@@ -30,8 +31,8 @@ export async function getStaticPaths() {
           "slug": slug.current,
           "title": title.en,
           "description": description.en,
-          "heroUrl": heroImage.asset->url,
-          "overlayUrls": overlayImages[].asset->url
+          "hero": heroImage{ ${IMAGE_FIELDS} },
+          "gallery": overlayImages[]{ ${IMAGE_FIELDS} }
         }`
       );
       if (result && result.length > 0) projects = result;
@@ -54,7 +55,7 @@ const { project } = Astro.props as { project: ProjectDoc };
     locale="en"
     title={project.title}
     description={project.description ?? ''}
-    heroUrl={project.heroUrl}
-    overlayUrls={project.overlayUrls ?? []}
+    hero={project.hero}
+    gallery={project.gallery ?? []}
   />
 </BaseLayout>

@@ -85,9 +85,9 @@ function localizedHref(href: string) {
 
 <style>
   .nav {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
     gap: 24px;
     padding: 0 clamp(20px, 2.66vw, 46px);
     height: var(--nav-height);
@@ -97,6 +97,7 @@ function localizedHref(href: string) {
   .nav__links {
     display: flex;
     gap: clamp(16px, 2.2vw, 32px);
+    justify-self: start;
   }
 
   .nav__link {
@@ -109,6 +110,11 @@ function localizedHref(href: string) {
     color: var(--ink);
   }
 
+  .nav__wordmark {
+    grid-column: 2;
+    justify-self: center;
+  }
+
   .nav__wordmark img {
     height: clamp(20px, 1.7vw, 26px);
     width: auto;
@@ -117,6 +123,7 @@ function localizedHref(href: string) {
   .nav__lang {
     display: flex;
     gap: 9px;
+    justify-self: end;
   }
 
   .nav__lang-option {

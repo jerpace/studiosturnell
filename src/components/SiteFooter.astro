@@ -17,6 +17,11 @@ const rights_mt = `©${year} ID-DRITTIJIET KOLLHA RIŻERVATI / STUDIO/STURNELL`;
 
 <style>
   .footer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -24,6 +29,7 @@ const rights_mt = `©${year} ID-DRITTIJIET KOLLHA RIŻERVATI / STUDIO/STURNELL`;
     gap: 8px;
     height: var(--footer-height);
     padding: 12px 0;
+    background: var(--paper);
   }
 
   .footer__mark img {

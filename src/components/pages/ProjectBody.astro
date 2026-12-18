@@ -1,12 +1,17 @@
 ---
+import SanityImage from '../SanityImage.astro';
+import { RATIO, type SanityImage as Img } from '../../lib/image';
+
 export interface Props {
   locale: 'en' | 'mt';
   title: string;
   description: string;
-  heroUrl: string | null;
-  overlayUrls: string[];
+  hero: Img | null;
+  gallery: (Img | null)[];
 }
-const { locale, title, description, heroUrl, overlayUrls } = Astro.props;
+const { locale, title, description, hero, gallery } = Astro.props;
+// Desktop layout has four gallery slots; keep them as placeholders until filled.
+const slots = gallery.length > 0 ? gallery : [null, null, null, null];
 
 const workHref = locale === 'en' ? '/work' : '/mt/work';
 const cta = locale === 'en'
@@ -18,7 +23,8 @@ const contactHref = locale === 'en' ? '/contact' : '/mt/contact';
 <div class="project">
   <a href={workHref} class="project__back" aria-label="Back to work">←</a>
 
-  <div class="project__hero" style={heroUrl ? `background-image:url(${heroUrl})` : undefined}>
+  <div class="project__hero">
+    <SanityImage image={hero} ratio={RATIO.hero} widths={[800, 1280, 1920, 2560]} sizes="100vw" eager alt="" />
     <div class="project__name-pill">{title}</div>
   </div>
 
@@ -26,8 +32,10 @@ const contactHref = locale === 'en' ? '/contact' : '/mt/contact';
     <p class="project__text">{description}</p>
 
     <div class="project__overlays">
-      {overlayUrls.map((url) => (
-        <div class="project__overlay" style={url ? `background-image:url(${url})` : undefined} />
+      {slots.map((img) => (
+        <div class="project__overlay">
+          <SanityImage image={img} ratio={RATIO.landscape} widths={[800, 1200, 1800, 2400]} sizes="(max-width: 900px) 100vw, 87vw" />
+        </div>
       ))}
     </div>
 
@@ -66,12 +74,14 @@ const contactHref = locale === 'en' ? '/contact' : '/mt/contact';
   .project__hero {
     position: relative;
     width: 100%;
-    aspect-ratio: 1728 / 960;
-    background: var(--placeholder) center / cover no-repeat;
+    aspect-ratio: 16 / 9; /* Figma 1728×972 */
+    overflow: hidden;
+    background: var(--placeholder);
   }
 
   .project__name-pill {
     position: absolute;
+    z-index: 1;
     left: clamp(20px, 5.5vw, 95px);
     bottom: 40px;
     max-width: 440px;
@@ -110,9 +120,11 @@ const contactHref = locale === 'en' ? '/contact' : '/mt/contact';
 
   .project__overlay {
     width: 100%;
-    aspect-ratio: 1498 / 938;
+    position: relative;
+    aspect-ratio: 16 / 10; /* Figma 1498×938 */
     border-radius: 10px;
-    background: var(--placeholder) center / cover no-repeat;
+    overflow: hidden;
+    background: var(--placeholder);
   }
 
   .project__cta {

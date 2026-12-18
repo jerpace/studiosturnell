@@ -1,0 +1,43 @@
+---
+// Responsive <img> for a Sanity image. It fills its parent, so the parent
+// sets the shape (aspect-ratio or padding-top) and the grey placeholder
+// background. Renders nothing when there's no image yet, which leaves the
+// placeholder showing.
+import { imageSrcset, imageUrl, type SanityImage } from '../lib/image';
+
+export interface Props {
+  image: SanityImage | null | undefined;
+  ratio?: number;
+  widths: number[];
+  sizes: string;
+  alt?: string;
+  eager?: boolean;
+}
+const { image, ratio, widths, sizes, alt, eager = false } = Astro.props;
+const largest = widths[widths.length - 1];
+---
+
+{image?.url && (
+  <img
+    class="sanity-image"
+    src={imageUrl(image, largest, ratio)}
+    srcset={imageSrcset(image, widths, ratio)}
+    sizes={sizes}
+    alt={alt ?? image.alt ?? ''}
+    width={largest}
+    height={ratio ? Math.round(largest / ratio) : undefined}
+    loading={eager ? 'eager' : 'lazy'}
+    decoding="async"
+    fetchpriority={eager ? 'high' : undefined}
+  />
+)}
+
+<style>
+  .sanity-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+</style>

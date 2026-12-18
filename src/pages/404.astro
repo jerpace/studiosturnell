@@ -1,0 +1,147 @@
+---
+// 404 (Figma: sturnell_desktop-404 / sturnell_mobile_404).
+// Netlify serves this automatically for any missing URL.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostcardMarquee from '../components/PostcardMarquee.astro';
+import MobileSlides from '../components/MobileSlides.astro';
+import { fetchSanity } from '../lib/sanity';
+import { IMAGE_FIELDS, type SanityImage } from '../lib/image';
+
+const content = await fetchSanity<{ postcards: SanityImage[] | null; mobileBackground: SanityImage | null }>(
+  `{
+    "postcards": *[_type == "home"][0].postcards[]{ ${IMAGE_FIELDS} },
+    "mobileBackground": *[_type == "siteSettings"][0].notFoundMobileBackground{ ${IMAGE_FIELDS} }
+  }`,
+  { postcards: [], mobileBackground: null }
+);
+---
+
+<BaseLayout title="Page not found" locale="en" path="/404">
+  <section class="nf">
+    <div class="nf__desktop">
+      <div class="nf__carousel">
+        <PostcardMarquee postcards={content.postcards ?? []} />
+      </div>
+      <div class="nf__art" aria-hidden="true">
+        <!-- Swap for the striped 404 artwork once exported from Figma
+             (public/brand/404-desktop.svg). -->
+        <span class="nf__art-fallback">404</span>
+      </div>
+    </div>
+
+    <div class="nf__mobile">
+      <MobileSlides slides={[content.mobileBackground]}>
+        <div class="nf__art nf__art--mobile" aria-hidden="true">
+          <span class="nf__art-fallback">404</span>
+        </div>
+      </MobileSlides>
+    </div>
+
+    <h1 class="nf__tagline">Big idea, <br class="nf__br" />wrong address.</h1>
+    <nav class="nf__links" aria-label="Where to next">
+      <a href="/">Back home</a>
+      <a href="/work">See the work</a>
+    </nav>
+  </section>
+</BaseLayout>
+
+<style>
+  .nf {
+    position: relative;
+    padding-bottom: 64px;
+    text-align: center;
+  }
+
+  .nf__desktop {
+    position: relative;
+  }
+
+  .nf__carousel {
+    padding: clamp(48px, 12.5vw, 222px) 0 0;
+  }
+
+  .nf__art {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .nf__art-fallback {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(160px, 34vw, 590px);
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  .nf__tagline {
+    position: relative;
+    margin: clamp(-120px, -6vw, -40px) 0 0;
+    font-family: var(--font-ui);
+    font-weight: 400;
+    font-size: clamp(32px, 3.7vw, 64px);
+    line-height: 1.2;
+    color: var(--ink);
+  }
+
+  .nf__br {
+    display: none;
+  }
+
+  .nf__links {
+    display: flex;
+    justify-content: center;
+    gap: 48px;
+    margin-top: 32px;
+  }
+
+  .nf__links a {
+    font-size: 20px;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--ink);
+  }
+
+  .nf__links a:hover {
+    text-decoration: underline;
+  }
+
+  .nf__mobile {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    .nf__desktop {
+      display: none;
+    }
+
+    .nf__mobile {
+      display: block;
+    }
+
+    .nf__art--mobile {
+      z-index: 2;
+    }
+
+    .nf__art--mobile .nf__art-fallback {
+      font-size: 160px;
+    }
+
+    .nf__tagline {
+      margin: -64px 0 0;
+      font-size: 40px;
+    }
+
+    .nf__br {
+      display: inline;
+    }
+
+    .nf__links {
+      gap: 32px;
+      font-size: 16px;
+    }
+  }
+</style>

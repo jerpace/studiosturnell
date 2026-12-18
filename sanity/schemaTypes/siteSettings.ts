@@ -14,5 +14,12 @@ export default defineType({
     defineField({ name: 'navWork', title: 'Nav: Work', type: 'localeString' }),
     defineField({ name: 'navContact', title: 'Nav: Contact', type: 'localeString' }),
     defineField({ name: 'footerRights', title: 'Footer rights line', type: 'localeString' }),
+    defineField({
+      name: 'notFoundMobileBackground',
+      title: '404 page: mobile background',
+      description: '2:3 — upload at 1200×1800.',
+      type: 'image',
+      options: { hotspot: true },
+    }),
   ],
 });

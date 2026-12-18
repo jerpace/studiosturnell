@@ -1,0 +1,104 @@
+---
+// Endless right-to-left carousel of the five project postcards.
+// Used on the home page (behind the S-mark) and the 404 page.
+// Figma: sturnell_desktop-home-alt / sturnell_desktop-404 — 606×379
+// postcards (16:10) on an 80px gap, in a 1728px-wide frame.
+import SanityImage from './SanityImage.astro';
+import { RATIO, type SanityImage as Img } from '../lib/image';
+
+export interface Props {
+  postcards: (Img | null)[];
+  /** Optional text panel inserted after the first postcard (home page). */
+  headline?: string;
+}
+const { postcards, headline } = Astro.props;
+
+// Always show five panels; missing images stay as grey placeholders.
+const cards = Array.from({ length: 5 }, (_, i) => postcards[i] ?? null);
+const sets = [0, 1]; // two identical sets → seamless loop
+---
+
+<div class="marquee">
+  <div class="marquee__track">
+    {sets.map((set) => (
+      <div class="marquee__set" aria-hidden={set === 1 ? 'true' : undefined}>
+        {cards.map((card, i) => (
+          <>
+            <div class="marquee__card">
+              <SanityImage
+                image={card}
+                ratio={RATIO.landscape}
+                widths={[640, 960, 1212, 1600]}
+                sizes="(max-width: 1728px) 35vw, 606px"
+                eager={set === 0 && i < 3}
+              />
+            </div>
+            {headline && i === 0 && (
+              <div class="marquee__headline-panel">
+                {set === 0 ? <h1 class="marquee__headline">{headline}</h1> : <p class="marquee__headline">{headline}</p>}
+              </div>
+            )}
+          </>
+        ))}
+      </div>
+    ))}
+  </div>
+</div>
+
+<style>
+  .marquee {
+    overflow: hidden;
+    width: 100%;
+  }
+
+  .marquee__track {
+    display: flex;
+    width: max-content;
+    animation: marquee 60s linear infinite;
+  }
+
+  .marquee:hover .marquee__track {
+    animation-play-state: paused;
+  }
+
+  .marquee__set {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: clamp(32px, 4.63vw, 80px);
+    padding-right: clamp(32px, 4.63vw, 80px);
+  }
+
+  .marquee__card {
+    position: relative;
+    flex: 0 0 auto;
+    width: clamp(300px, 35.07vw, 606px);
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: var(--placeholder);
+  }
+
+  .marquee__headline-panel {
+    flex: 0 0 auto;
+    width: clamp(240px, 17vw, 320px);
+  }
+
+  .marquee__headline {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(28px, 3vw, 50px);
+    line-height: 1.05;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee__track { animation: none; }
+  }
+</style>

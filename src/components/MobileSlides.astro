@@ -1,0 +1,63 @@
+---
+// Full-width 2:3 background slideshow for the mobile pages (Figma:
+// Image_placeholder, 402×603). Slides from one image to the next; anything
+// placed in the default slot (e.g. the S-mark) sits on top.
+import SanityImage from './SanityImage.astro';
+import { RATIO, type SanityImage as Img } from '../lib/image';
+
+export interface Props {
+  slides: (Img | null)[];
+  interval?: number; // ms between slides
+}
+const { slides, interval = 4500 } = Astro.props;
+const list = slides.filter(Boolean) as Img[];
+---
+
+<div class="slides" data-slides data-interval={interval} data-count={list.length}>
+  <div class="slides__track">
+    {list.map((img, i) => (
+      <div class="slides__slide">
+        <SanityImage image={img} ratio={RATIO.portrait} widths={[600, 900, 1200]} sizes="100vw" eager={i === 0} />
+      </div>
+    ))}
+  </div>
+  <slot />
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-slides]').forEach((root) => {
+    const count = Number(root.dataset.count);
+    const track = root.querySelector<HTMLElement>('.slides__track');
+    if (!track || count < 2) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let index = 0;
+    setInterval(() => {
+      index = (index + 1) % count;
+      track.style.transform = `translateX(-${index * 100}%)`;
+    }, Number(root.dataset.interval));
+  });
+</script>
+
+<style>
+  .slides {
+    position: relative;
+    width: 100%;
+    height: 0;
+    padding-top: 150%; /* 2:3 */
+    overflow: hidden;
+    background: var(--placeholder);
+  }
+
+  .slides__track {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .slides__slide {
+    position: relative;
+    flex: 0 0 100%;
+    height: 100%;
+  }
+</style>
