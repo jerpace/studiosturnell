@@ -1,0 +1,7 @@
+# Netlify settings for the sturnell-coming-soon site.
+# In Netlify: Base directory = coming-soon, no build command, publish directory = coming-soon.
+[build]
+  publish = "."
+  # Skip the deploy when nothing inside coming-soon/ changed
+  # (so pushes for the main site don't redeploy this page).
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."

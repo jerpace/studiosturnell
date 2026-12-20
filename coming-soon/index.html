@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>studio/sturnell — coming soon</title>
+  <meta name="description" content="Studio Sturnell — where brands become experiences. A new site is on its way." />
+  <meta property="og:title" content="studio/sturnell" />
+  <meta property="og:description" content="Where brands become experiences. A new site is on its way." />
+  <meta property="og:url" content="https://sturnell.com" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="/brand/s-mark-static.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --paper: #fffdeb; --ink: #012114; --ink-60: rgba(1, 33, 20, 0.6); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: 'Inter', system-ui, sans-serif; }
+    body { min-height: 100vh; min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto; }
+    a { color: inherit; }
+
+    header { display: flex; justify-content: center; padding: clamp(32px, 5vw, 60px) 24px 0; }
+    header img { height: clamp(22px, 2vw, 28px); width: auto; }
+
+    main {
+      display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center;
+      gap: clamp(32px, 6vw, 110px); padding: 48px clamp(24px, 5vw, 80px);
+    }
+    .mark { width: clamp(120px, 15vw, 250px); height: auto; animation: rise 1.2s cubic-bezier(.2,.7,.2,1) both; }
+    .copy { max-width: 560px; animation: rise 1.2s .15s cubic-bezier(.2,.7,.2,1) both; }
+    .label {
+      display: inline-block; margin: 0 0 24px; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 6px;
+      font-size: 13px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase;
+    }
+    h1 { margin: 0 0 28px; font-weight: 800; font-size: clamp(40px, 5.2vw, 84px); line-height: .95; letter-spacing: -.01em; text-transform: uppercase; }
+    .lede { margin: 0 0 32px; font-size: clamp(18px, 1.6vw, 24px); line-height: 1.45; }
+    .cta { display: inline-flex; align-items: center; gap: 16px; text-decoration: none; font-weight: 700; font-size: 18px; text-transform: uppercase; letter-spacing: .04em; }
+    .cta span {
+      display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 10px;
+      background: var(--ink); color: var(--paper); font-size: 24px; transition: transform .25s ease;
+    }
+    .cta:hover span, .cta:focus-visible span { transform: translateX(6px); }
+    .links { display: flex; gap: 24px; margin-top: 40px; font-size: 15px; }
+    .links a { color: var(--ink-60); text-decoration: none; }
+    .links a:hover { color: var(--ink); text-decoration: underline; }
+
+    footer { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 24px 24px; }
+    footer img { width: 40px; height: auto; }
+    footer p { margin: 0; font-size: 9px; font-weight: 600; letter-spacing: .04em; }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .mark, .copy { animation: none; } }
+
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 36px; padding: 32px 24px 48px; }
+      .mark { width: 96px; }
+      .links { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="/brand/wordmark.svg" alt="studio/sturnell" width="194" height="28" />
+  </header>
+
+  <main>
+    <img class="mark" src="/brand/s-mark-static.svg" alt="" width="250" height="524" />
+    <div class="copy">
+      <p class="label">New site coming soon</p>
+      <h1>Where brands become experiences.</h1>
+      <p class="lede">So, what's your big idea? Let's bring it to life.</p>
+      <a class="cta" href="mailto:jeremy@sturnell.com">Make it real <span aria-hidden="true">→</span></a>
+      <nav class="links" aria-label="Elsewhere">
+        <a href="mailto:jeremy@sturnell.com">jeremy@sturnell.com</a>
+        <a href="https://www.instagram.com/studiosturnell/" rel="noopener">Instagram</a>
+        <a href="https://www.linkedin.com/in/jeremyoliverpace/" rel="noopener">LinkedIn</a>
+      </nav>
+    </div>
+  </main>
+
+  <footer>
+    <img src="/brand/ghasfur.svg" alt="" width="40" height="22" />
+    <p>©2026 ALL RIGHTS RESERVED / STUDIO/STURNELL</p>
+  </footer>
+</body>
+</html>
