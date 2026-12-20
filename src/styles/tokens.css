@@ -6,6 +6,16 @@
   artifacts for this project.
 */
 
+/* Abridge Bold — Copyright © 2025 by atipo (www.atipo.es). Licensed webfont, self-hosted.
+   Note: this webfont has no Maltese Ħ/ħ, Ġ/ġ, Ż/ż, Ċ/ċ, so those letters fall back to Inter. */
+@font-face {
+  font-family: 'Abridge';
+  src: url('/fonts/abridge-bold.woff2') format('woff2'), url('/fonts/abridge-bold.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --paper: #fffdeb;
   --ink: #012114;

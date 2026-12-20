@@ -28,6 +28,7 @@ const { title, description, locale, path } = Astro.props;
       the asset checklist and still needs Jeremy to confirm the source/license
       before we self-host the actual font files. Falls back to Inter until then.
     -->
+    <link rel="preload" href="/fonts/abridge-bold.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
