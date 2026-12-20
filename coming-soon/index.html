@@ -149,140 +149,216 @@
     }
 
     // ── Murmuration ──
-    // One continuous loop: gather (7s) → hold as solid art (30s) →
-    // scatter at the same pace (7s) → drift (4s) → gather again.
-    // Every value below changes smoothly over time; nothing jumps.
+    // Gather (7s) → hold as the solid S (30s) → scatter at the same pace
+    // (7s) → fly as a flock (4s) → gather again. As each starling lands it
+    // opens up its own patch of the striped S; the patches join into the
+    // finished mark (no fade), and close back up before they fly off.
     const FORM = 7, HOLD = 30, SCATTER = FORM, REST = 4;
-    const BLEND = 2.5;   // seconds the dots and the striped art overlap at each end of the hold
-    const COUNT = 1400;
     const CYCLE = FORM + HOLD + SCATTER + REST;
+    const COUNT = 1400;
+    const LAND = 0.82;   // share of each bird's journey spent flying; the rest opens its patch
 
-    // Deterministic random so the S looks the same on every visit.
+    const S_PATH = new Path2D('M156.7 422.0C158.2 373.0 148.5 346.0 139.0 331.4C80.3 317.4 52.2 295.0 40.6 260.2C38.4 253.5 36.7 249.5 36.3 244.0C36.3 243.8 36.3 243.6 36.3 243.4C36.2 242.9 36.2 242.3 36.1 241.3C34.8 223.9 25.8 98.8 187.9 79.6C326.5 63.3 331.6 10.2 331.6 10.2C331.6 10.2 358.1 184.2 195.6 184.2C133.6 184.2 95.9 195.0 72.9 207.4C97.7 221.0 139.3 232.5 208.9 232.6C319.1 232.9 332.5 322.6 333.0 362.9C334.5 397.4 330.2 477.7 260.8 508.5C261.8 506.3 262.9 504.0 263.9 501.7C283.5 458.9 283.3 424.4 273.0 397.0C296.8 387.8 311.0 377.3 319.4 368.4C305.4 360.0 276.1 349.8 214.9 343.5C209.7 343.0 204.6 342.4 199.7 341.8C240.1 365.7 276.9 410.1 255.0 491.8C212.9 648.9 268.9 660.7 268.9 660.7C268.9 660.7 158.9 639.6 150.0 522.6C33.7 532.1 36.1 578.0 36.1 578.0C36.1 578.0 27.2 454.4 156.7 422.0Z');
+
     let seed = 7;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const gauss = () => { let v = 0; for (let i = 0; i < 4; i++) v += rand(); return (v - 2) / 2; }; // soft bell, −1..1
 
-    // Particles land on the ink of the stripes themselves (read from the
-    // artwork), so the dotted S already carries the striped texture and
-    // dissolves into the art instead of swapping for it.
+    // Landing spots: an even, jittered grid inside the S, spaced so the
+    // patches overlap and cover the whole shape once every bird has landed.
+    let PATCH = 10;
     function sampleTargets() {
-      const SC = 2, c = document.createElement('canvas');
-      c.width = VB_W * SC; c.height = VB_H * SC;
-      const g = c.getContext('2d');
-      g.drawImage(art, 0, 0, c.width, c.height);
-      const data = g.getImageData(0, 0, c.width, c.height).data;
+      const probe = document.createElement('canvas').getContext('2d');
+      let inside = 0;
+      for (let y = 0; y < VB_H; y += 4) for (let x = 0; x < VB_W; x += 4) if (probe.isPointInPath(S_PATH, x, y)) inside++;
+      const area = inside * 16;
+      const step = Math.sqrt(area / COUNT);
+      PATCH = step * 0.98;
       const out = [];
-      let guard = 0;
-      while (out.length < COUNT && guard++ < 400000) {
-        const x = rand() * c.width | 0, y = rand() * c.height | 0;
-        if (data[(y * c.width + x) * 4 + 3] > 140) out.push([x / SC, y / SC]);
+      for (let y = step / 2; y < VB_H; y += step) {
+        for (let x = step / 2; x < VB_W; x += step) {
+          const jx = x + (rand() - 0.5) * step * 0.5, jy = y + (rand() - 0.5) * step * 0.5;
+          if (probe.isPointInPath(S_PATH, jx, jy)) out.push([jx, jy]);
+          else if (probe.isPointInPath(S_PATH, x, y)) out.push([x, y]);
+        }
       }
       return out;
     }
 
-    // Scatter field (artwork units, relative to the S). Side by side it's
-    // pushed left so the flock stays off the text.
-    const fieldW = 2.6, fieldH = 1.35;
-    let shift = 0;
     let P = [];
     function buildParticles(targets) {
-      P = targets.map(([tx, ty]) => {
-        const a = rand() * Math.PI * 2, r = Math.sqrt(rand());
-        return {
-          tx, ty,
-          ux: Math.cos(a) * r, uy: Math.sin(a) * r,   // place in the scatter field (unit disc)
-          delay: rand() * 0.38,
-          bend: (rand() - 0.5) * 2,
-          phase: rand() * Math.PI * 2,
-          speed: 0.5 + rand() * 0.6,
-          size: 0.85 + rand() * 0.8,
-        };
-      });
+      P = targets.map(([tx, ty]) => ({
+        tx, ty,
+        s: rand() * 2 - 1,        // position along the flock's length
+        v: gauss(),               // position across it (denser in the middle)
+        delay: rand() * 0.38,
+        bend: (rand() - 0.5) * 2,
+        phase: rand() * Math.PI * 2,
+        speed: 0.6 + rand() * 0.7,
+        size: 0.85 + rand() * 0.7,
+      }));
     }
 
-    let scale = 1, dpr = 1, cw = 0, ch = 0;
-    function layoutCanvas() {
-      const h = mark.offsetHeight;
-      scale = h / VB_H;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      shift = stacked.matches ? 0 : -VB_W * 0.75;
-      const maxW = stacked.matches ? window.innerWidth : window.innerWidth * 0.95;
-      cw = Math.min(VB_W * scale * fieldW + 40, maxW);
-      ch = VB_H * scale * fieldH + 40;
-      canvas.style.width = cw + 'px';
-      canvas.style.height = ch + 'px';
-      canvas.style.transform = `translate(calc(-50% + ${shift * scale}px), -50%)`;
-      canvas.width = Math.round(cw * dpr);
-      canvas.height = Math.round(ch * dpr);
+    // The flock: a long ribbon that bends, twists and thickens in rolling
+    // waves, the way a starling murmuration does. Its whole outline keeps
+    // changing; nothing about it is round or fixed.
+    const SPAN = 2.2, DEPTH = 1.3;   // flock extent, relative to the S
+    let shift = 0;
+    // Four flock formations. One is picked at random on each visit, and a
+    // different one each time the S forms; the switch happens while every
+    // bird is locked into the S, so it's never seen.
+    //   ribbon   – a long sinuous band that ripples along its length
+    //   funnel   – a dense head trailing off into a thin, whipping tail
+    //   twin     – two clouds pulling apart and joined by a thin neck
+    //   crescent – a broad sweeping arc that banks steeply
+    const FORMATIONS = [
+      { name: 'ribbon',
+        curve: (s, t) => 0.42 * Math.sin(s * 2.3 + t * 0.33) + 0.2 * Math.sin(s * 4.7 - t * 0.47 + 1.3),
+        width: (s, t) => 0.42 * (1 - s * s * 0.55) * (0.55 + 0.45 * Math.sin(s * 3.1 - t * 0.55 + 0.7)) + 0.06,
+        bank: t => 0.32 * Math.sin(t * 0.07) + 0.12 * Math.sin(t * 0.19 + 1), length: 1 },
+      { name: 'funnel',
+        curve: (s, t) => 0.18 * Math.sin(s * 1.4 + t * 0.29) + 0.42 * Math.max(s, 0) ** 2 * Math.sin(t * 0.8 + s * 3.4),
+        width: (s, t) => 0.85 * Math.max(0.03, ((1 - s) / 2) ** 2.2) * (0.85 + 0.15 * Math.sin(t * 0.6 + s * 2)) + 0.02,
+        bank: t => -0.2 + 0.28 * Math.sin(t * 0.09), length: 0.92 },
+      { name: 'twin',
+        curve: (s, t) => 0.34 * Math.sin(s * Math.PI + 0.25 * Math.sin(t * 0.3)) + 0.08 * Math.sin(s * 5 - t * 0.5),
+        width: (s, t) => 0.55 * (0.06 + 0.94 * Math.abs(Math.sin(s * Math.PI + 0.12 * Math.sin(t * 0.45))) ** 1.3) * (1 - s * s * 0.3) + 0.02,
+        bank: t => 0.18 * Math.sin(t * 0.08 + 2), length: 1.05 },
+      { name: 'crescent',
+        curve: (s, t) => (0.55 * s * s - 0.3) + 0.12 * Math.sin(s * 3.8 - t * 0.6),
+        width: (s, t) => 0.3 * (1 - s * s * 0.4) * (0.6 + 0.4 * Math.sin(s * 2.4 + t * 0.45)) + 0.05,
+        bank: t => 0.45 * Math.sin(t * 0.1 + 0.5), length: 0.9 },
+    ];
+    // Preview a formation by adding ?flock=ribbon (or funnel, twin, crescent) to the address.
+    const asked = FORMATIONS.find(f => f.name === new URLSearchParams(location.search).get('flock'));
+    let formation = asked || FORMATIONS[Math.floor(Math.random() * FORMATIONS.length)];
+    function nextFormation() {
+      const others = FORMATIONS.filter(f => f !== formation);
+      formation = others[Math.floor(Math.random() * others.length)];
+    }
+
+    function flockPos(p, t) {
+      const F = formation;
+      const L = VB_W * SPAN / 2 * F.length * (0.85 + 0.15 * Math.sin(t * 0.13));
+      const H = VB_H * DEPTH / 2;
+      const sA = Math.max(-1, Math.min(1, p.s + 0.08 * Math.sin(t * 0.21 + p.v * 2)));   // birds slide along the flock
+      const cx = sA * L, cy = H * F.curve(sA, t);
+      const dy = H * (F.curve(sA + 0.01, t) - F.curve(sA - 0.01, t)) / 0.02, dx = L;
+      const len = Math.hypot(dx, dy);
+      const nx = -dy / len, ny = dx / len;
+      const width = H * F.width(sA, t);
+      let x = cx + nx * p.v * width, y = cy + ny * p.v * width;
+      // The whole flock banks slowly.
+      const rot = F.bank(t);
+      const c = Math.cos(rot), sn = Math.sin(rot);
+      [x, y] = [x * c - y * sn, x * sn + y * c];
+      // Each bird's own small flutter.
+      x += Math.sin(t * p.speed * 1.7 + p.phase) * 5;
+      y += Math.cos(t * p.speed * 1.3 + p.phase) * 5;
+      return [VB_W / 2 + shift + x, VB_H / 2 + y];
     }
 
     const clamp01 = v => Math.min(Math.max(v, 0), 1);
     const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     const smooth = (a, b, v) => { const x = clamp01((v - a) / (b - a)); return x * x * (3 - 2 * x); };
 
-    // Where a particle waits while scattered. The whole field turns slowly
-    // and each particle drifts on its own, so the flock is always alive and
-    // the loop never resets anyone's position.
-    function homePos(p, t) {
-      const rot = Math.sin(t * 0.11) * 0.35 + t * 0.02;
-      const cos = Math.cos(rot), sin = Math.sin(rot);
-      let x = p.ux * cos - p.uy * sin, y = p.ux * sin + p.uy * cos;
-      x = VB_W / 2 + shift + x * VB_W * fieldW / 2;
-      y = VB_H / 2 + y * VB_H * fieldH / 2;
-      x += Math.sin(t * p.speed + p.phase) * 16;
-      y += Math.cos(t * p.speed * 0.8 + p.phase) * 16;
-      return [x, y];
-    }
-
-    // g: 0 = scattered, 1 = in the S.
-    function pos(p, g, t) {
-      const e = ease(clamp01((g - p.delay) / (1 - 0.38)));
-      const [sx, sy] = homePos(p, t);
-      if (e <= 0) return [sx, sy];
-      if (e >= 1) return [p.tx, p.ty];
+    // G: 0 = all in the flock, 1 = every bird landed and its patch fully open.
+    function bird(p, G, t) {
+      const u = clamp01((G - p.delay) / (1 - 0.38));
+      const e = ease(clamp01(u / LAND));
+      const open = smooth(LAND, 1, u);
+      if (e >= 1) return [p.tx, p.ty, open];
+      const [sx, sy] = flockPos(p, t);
+      if (e <= 0) return [sx, sy, 0];
       const mx = (sx + p.tx) / 2, my = (sy + p.ty) / 2;
       const dx = p.tx - sx, dy = p.ty - sy;
-      const bow = 0.35 * (0.6 + p.bend * 0.4);
+      const bow = 0.3 * (0.6 + p.bend * 0.4);
       const cx = mx - dy * bow, cy = my + dx * bow;
       const k = 1 - e;
-      return [k * k * sx + 2 * k * e * cx + e * e * p.tx,
-              k * k * sy + 2 * k * e * cy + e * e * p.ty];
+      return [k * k * sx + 2 * k * e * cx + e * e * p.tx, k * k * sy + 2 * k * e * cy + e * e * p.ty, 0];
     }
 
-    function draw(g, t, dotAlpha, dotScale) {
+    // Canvases: the visible one, a copy of the striped art at screen
+    // resolution, and a mask for the opening patches.
+    const artBuf = document.createElement('canvas'), artCtx = artBuf.getContext('2d');
+    const maskBuf = document.createElement('canvas'), maskCtx = maskBuf.getContext('2d');
+    let scale = 1, dpr = 1, cw = 0, ch = 0;
+    function layoutCanvas() {
+      const h = mark.offsetHeight;
+      scale = h / VB_H;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Side by side, the flock sits to the left of the S (away from the
+      // text), but never further left than the screen allows.
+      if (stacked.matches) shift = 0;
+      else {
+        const r = mark.getBoundingClientRect();
+        const reach = VB_W * SPAN / 2 * scale * 1.05;           // half the flock's length on screen
+        const room = r.left + r.width / 2 - reach - 12;          // how far left it can move
+        shift = Math.min(Math.max(-VB_W * 0.6 * scale, -room), 0) / scale;
+      }
+      const maxW = stacked.matches ? window.innerWidth : window.innerWidth * 0.95;
+      cw = Math.min(VB_W * scale * SPAN * 1.15 + 40, maxW);
+      ch = VB_H * scale * DEPTH * 1.1 + 40;
+      canvas.style.width = cw + 'px';
+      canvas.style.height = ch + 'px';
+      canvas.style.transform = `translate(calc(-50% + ${shift * scale}px), -50%)`;
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
+      const aw = Math.ceil(VB_W * scale * dpr), ah = Math.ceil(VB_H * scale * dpr);
+      artBuf.width = maskBuf.width = aw;
+      artBuf.height = maskBuf.height = ah;
+      if (art.complete && art.naturalWidth) artCtx.drawImage(art, 0, 0, aw, ah);
+    }
+
+    function draw(G, t) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (dotAlpha <= 0.002) return;
       const ox = (cw - VB_W * scale) / 2 - shift * scale, oy = (ch - VB_H * scale) / 2;
+      const k = scale * dpr;
+      const dot = Math.max(scale * 2.1, 0.9);
+
+      // Patches of the striped S opened by birds that have landed.
+      let anyOpen = false;
+      maskCtx.globalCompositeOperation = 'source-over';
+      maskCtx.setTransform(1, 0, 0, 1, 0, 0);
+      maskCtx.clearRect(0, 0, maskBuf.width, maskBuf.height);
+      maskCtx.setTransform(k, 0, 0, k, 0, 0);
+      maskCtx.fillStyle = '#000';
+      maskCtx.beginPath();
       ctx.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
-      ctx.globalAlpha = dotAlpha;
       ctx.fillStyle = '#012114';
       ctx.beginPath();
-      const r = Math.max(scale * 2.1, 0.9) * dotScale;
       for (const p of P) {
-        const [x, y] = pos(p, g, t);
-        const px = x * scale, py = y * scale, pr = r * p.size;
-        ctx.moveTo(px + pr, py);
-        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        const [x, y, open] = bird(p, G, t);
+        if (open > 0) {
+          anyOpen = true;
+          const r = PATCH * open;
+          maskCtx.moveTo(x + r, y);
+          maskCtx.arc(x, y, r, 0, Math.PI * 2);
+        }
+        const dr = dot * p.size * (1 - open);   // the bird itself shrinks into its patch
+        if (dr > 0.05) {
+          const px = x * scale, py = y * scale;
+          ctx.moveTo(px + dr, py);
+          ctx.arc(px, py, dr, 0, Math.PI * 2);
+        }
       }
       ctx.fill();
+      if (anyOpen) {
+        maskCtx.fill();
+        maskCtx.setTransform(1, 0, 0, 1, 0, 0);
+        maskCtx.globalCompositeOperation = 'source-in';
+        maskCtx.drawImage(artBuf, 0, 0);
+        ctx.setTransform(1, 0, 0, 1, ox * dpr, oy * dpr);
+        ctx.drawImage(maskBuf, 0, 0);
+      }
     }
 
-    // State at time c within a cycle. The second half of the cycle mirrors
-    // the first, so gathering and scattering match exactly.
-    function state(c) {
-      // How far the flock has gathered.
-      let g;
-      if (c < FORM) g = c / FORM;
-      else if (c < FORM + HOLD) g = 1;
-      else if (c < FORM + HOLD + SCATTER) g = 1 - (c - FORM - HOLD) / SCATTER;
-      else g = 0;
-      // How "solid" the S is: begins as the last particles settle, completes
-      // a little into the hold, and reverses symmetrically before scattering.
-      const inHold = c - FORM, toEnd = FORM + HOLD - c;
-      const solidIn = smooth(-BLEND * 0.6, BLEND, inHold);
-      const solidOut = smooth(-BLEND * 0.6, BLEND, toEnd);
-      const solid = Math.min(solidIn, solidOut);
-      return { g, solid };
+    function gatherAt(c) {
+      if (c < FORM) return c / FORM;
+      if (c < FORM + HOLD) return 1;
+      if (c < FORM + HOLD + SCATTER) return 1 - (c - FORM - HOLD) / SCATTER;
+      return 0;
     }
 
     function start() {
@@ -290,12 +366,26 @@
       sizeMark();
       if (reduced) { art.style.opacity = 1; return; }
       const t0 = performance.now() + 300;
+      let showingArt = false, switchedCycle = -1;
       function frame(now) {
         const t = Math.max((now - t0) / 1000, 0);
-        const { g, solid } = state(t % CYCLE);
-        art.style.opacity = solid.toFixed(3);
-        // Dots shrink slightly and fade as the art comes through.
-        draw(g, t, 1 - solid, 1 - solid * 0.35);
+        const G = gatherAt(t % CYCLE);
+        const cycle = Math.floor(t / CYCLE);
+        if (G >= 1) {
+          // Every bird is in the S: choose the formation for the next scatter.
+          if (switchedCycle !== cycle) { nextFormation(); switchedCycle = cycle; }
+          // Fully formed: the patches now exactly cover the S, so the real
+          // artwork takes over with no visible change.
+          if (!showingArt) {
+            art.style.opacity = 1;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            showingArt = true;
+          }
+        } else {
+          if (showingArt) { art.style.opacity = 0; showingArt = false; }
+          draw(G, t);
+        }
         requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);
