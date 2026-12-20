@@ -66,6 +66,20 @@
     .mark__set { display: flex; height: 100%; gap: var(--card-gap, 24px); padding-right: var(--card-gap, 24px); }
     .mark__set img { display: block; height: 100%; width: auto; aspect-ratio: 16 / 10; object-fit: cover; }
     @keyframes strip { to { transform: translateX(-50%); } }
+
+    /* Desktop: a vertical column behind the S, cards rising from the bottom
+       and fading in and out at the ends. */
+    @media (min-width: 761px) {
+      .mark__strip {
+        transform: none;
+        -webkit-mask-image: linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
+        mask-image: linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
+      }
+      .mark__track { flex-direction: column; width: 100%; height: max-content; animation: strip-up 40s linear infinite; }
+      .mark__set { flex-direction: column; width: 100%; height: auto; padding-right: 0; padding-bottom: var(--card-gap, 24px); }
+      .mark__set img { width: 100%; height: auto; }
+      @keyframes strip-up { to { transform: translateY(-50%); } }
+    }
     .mark__particles {
       position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
       pointer-events: none; z-index: 0;
@@ -193,19 +207,27 @@
       const r = mark.getBoundingClientRect();
       const markW = h * VB_W / VB_H;
       const cardH = h * (stacked.matches ? 0.58 : 0.5);
-      let left, width;
       if (stacked.matches) {
-        left = -r.left;
-        width = document.documentElement.clientWidth;
+        // Phones: a horizontal strip across the screen.
+        strip.style.left = -r.left + 'px';
+        strip.style.width = document.documentElement.clientWidth + 'px';
+        strip.style.top = '';
+        strip.style.height = '';
+        strip.style.setProperty('--card-h', cardH + 'px');
+        strip.style.setProperty('--card-gap', Math.round(cardH * 0.13) + 'px');
       } else {
+        // Desktop: a column a little wider than the S, centred on it, taller
+        // than the S so cards enter and leave beyond its ends.
         const gap = parseFloat(getComputedStyle(mainEl).columnGap) || 60;
-        left = -Math.min(markW * 1.4, r.left);
-        width = -left + markW + Math.min(markW * 0.3, gap * 0.45);
+        const extra = Math.min(markW * 0.32, gap * 0.45);
+        const cardW = markW + extra * 2;
+        const stripH = Math.min(h * 1.4, window.innerHeight * 0.86);
+        strip.style.left = -extra + 'px';
+        strip.style.width = cardW + 'px';
+        strip.style.top = (h - stripH) / 2 + 'px';
+        strip.style.height = stripH + 'px';
+        strip.style.setProperty('--card-gap', Math.round(cardW * 0.08) + 'px');
       }
-      strip.style.left = left + 'px';
-      strip.style.width = width + 'px';
-      strip.style.setProperty('--card-h', cardH + 'px');
-      strip.style.setProperty('--card-gap', Math.round(cardH * 0.13) + 'px');
     }
 
     // ── Murmuration ──
