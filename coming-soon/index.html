@@ -49,6 +49,23 @@
     .mark__art {
       position: absolute; inset: 0; width: 100%; height: 100%;
     }
+    /* The S and its particles invert whatever passes behind them. They're
+       drawn in a pale tint (#fedcd7) chosen so that, on the cream page, the
+       inversion lands exactly on the brand green (#012114). */
+    .mark__art, .mark__particles { mix-blend-mode: difference; }
+
+    /* Project postcards sliding behind the S. Position and size are set by
+       script; the edges fade out so the strip never ends abruptly. */
+    .mark__strip {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      height: var(--card-h, 50%); overflow: hidden;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+    }
+    .mark__track { display: flex; width: max-content; height: 100%; animation: strip 48s linear infinite; }
+    .mark__set { display: flex; height: 100%; gap: var(--card-gap, 24px); padding-right: var(--card-gap, 24px); }
+    .mark__set img { display: block; height: 100%; width: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+    @keyframes strip { to { transform: translateX(-50%); } }
     .mark__particles {
       position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
       pointer-events: none; z-index: 0;
@@ -90,6 +107,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .copy { animation: none; }
+      .mark__track { animation: none; }
       .js .mark__art { opacity: 1; }
     }
   </style>
@@ -102,8 +120,26 @@
 
   <main>
     <div class="mark" aria-hidden="true">
+      <div class="mark__strip">
+        <div class="mark__track">
+          <div class="mark__set">
+            <img src="/postcards/numru.webp" alt="" width="606" height="379" />
+            <img src="/postcards/voices.webp" alt="" width="606" height="379" />
+            <img src="/postcards/staark.webp" alt="" width="606" height="379" />
+            <img src="/postcards/tal-kafe.webp" alt="" width="606" height="379" />
+            <img src="/postcards/twpc.webp" alt="" width="606" height="379" />
+          </div>
+          <div class="mark__set">
+            <img src="/postcards/numru.webp" alt="" width="606" height="379" />
+            <img src="/postcards/voices.webp" alt="" width="606" height="379" />
+            <img src="/postcards/staark.webp" alt="" width="606" height="379" />
+            <img src="/postcards/tal-kafe.webp" alt="" width="606" height="379" />
+            <img src="/postcards/twpc.webp" alt="" width="606" height="379" />
+          </div>
+        </div>
+      </div>
       <canvas class="mark__particles"></canvas>
-      <img class="mark__art" src="/brand/s-striped.svg" alt="" width="370" height="673" />
+      <img class="mark__art" src="/brand/s-striped-light.svg" alt="" width="370" height="673" />
     </div>
     <div class="copy">
       <p class="label">New site coming soon</p>
@@ -145,7 +181,31 @@
         h = Math.max(h, 220);
       }
       mark.style.height = h + 'px';
+      layoutStrip(h);
       layoutCanvas();
+    }
+
+    // Postcard strip: runs behind the S. Side by side it extends to the left
+    // of the S and stops short of the text; stacked it spans the screen.
+    const strip = document.querySelector('.mark__strip');
+    const mainEl = document.querySelector('main');
+    function layoutStrip(h) {
+      const r = mark.getBoundingClientRect();
+      const markW = h * VB_W / VB_H;
+      const cardH = h * (stacked.matches ? 0.58 : 0.5);
+      let left, width;
+      if (stacked.matches) {
+        left = -r.left;
+        width = document.documentElement.clientWidth;
+      } else {
+        const gap = parseFloat(getComputedStyle(mainEl).columnGap) || 60;
+        left = -Math.min(markW * 1.4, r.left);
+        width = -left + markW + Math.min(markW * 0.3, gap * 0.45);
+      }
+      strip.style.left = left + 'px';
+      strip.style.width = width + 'px';
+      strip.style.setProperty('--card-h', cardH + 'px');
+      strip.style.setProperty('--card-gap', Math.round(cardH * 0.13) + 'px');
     }
 
     // ── Murmuration ──
@@ -280,6 +340,7 @@
 
     // Canvases: the visible one, a copy of the striped art at screen
     // resolution, and a mask for the opening patches.
+    const TINT = '#fedcd7';   // inverts to the brand green on cream (see the CSS note)
     const artBuf = document.createElement('canvas'), artCtx = artBuf.getContext('2d');
     const maskBuf = document.createElement('canvas'), maskCtx = maskBuf.getContext('2d');
     let scale = 1, dpr = 1, cw = 0, ch = 0;
@@ -326,7 +387,7 @@
       maskCtx.fillStyle = '#000';
       maskCtx.beginPath();
       ctx.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
-      ctx.fillStyle = '#012114';
+      ctx.fillStyle = TINT;
       ctx.beginPath();
       for (const p of P) {
         const [x, y, open] = bird(p, G, t);
