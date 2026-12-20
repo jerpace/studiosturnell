@@ -48,14 +48,12 @@
     }
     .mark__art {
       position: absolute; inset: 0; width: 100%; height: 100%;
-      transition: opacity 1.2s ease;
     }
     .mark__particles {
       position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
       pointer-events: none; z-index: 0;
     }
     .js .mark__art { opacity: 0; }
-    .js .mark.is-solid .mark__art { opacity: 1; }
 
     .copy { position: relative; z-index: 1; max-width: 560px; animation: rise 1.2s .15s cubic-bezier(.2,.7,.2,1) both; }
     .label {
@@ -128,6 +126,7 @@
   <script>
   (() => {
     const mark = document.querySelector('.mark');
+    const art = document.querySelector('.mark__art');
     const copy = document.querySelector('.copy');
     const canvas = document.querySelector('.mark__particles');
     const ctx = canvas.getContext('2d');
@@ -150,51 +149,56 @@
     }
 
     // ── Murmuration ──
-    // Timing (seconds). Particles gather slowly, the S holds as solid art
-    // for 30s, then they scatter at the same pace they gathered, drift a
-    // moment, and the cycle repeats.
+    // One continuous loop: gather (7s) → hold as solid art (30s) →
+    // scatter at the same pace (7s) → drift (4s) → gather again.
+    // Every value below changes smoothly over time; nothing jumps.
     const FORM = 7, HOLD = 30, SCATTER = FORM, REST = 4;
-    const CROSSFADE = 1.2;
+    const BLEND = 2.5;   // seconds the dots and the striped art overlap at each end of the hold
     const COUNT = 1400;
-
-    // Outline of the S (from the Figma mask), in the artwork's 370×673 units.
-    const S_PATH = new Path2D('M156.7 422.0C158.2 373.0 148.5 346.0 139.0 331.4C80.3 317.4 52.2 295.0 40.6 260.2C38.4 253.5 36.7 249.5 36.3 244.0C36.3 243.8 36.3 243.6 36.3 243.4C36.2 242.9 36.2 242.3 36.1 241.3C34.8 223.9 25.8 98.8 187.9 79.6C326.5 63.3 331.6 10.2 331.6 10.2C331.6 10.2 358.1 184.2 195.6 184.2C133.6 184.2 95.9 195.0 72.9 207.4C97.7 221.0 139.3 232.5 208.9 232.6C319.1 232.9 332.5 322.6 333.0 362.9C334.5 397.4 330.2 477.7 260.8 508.5C261.8 506.3 262.9 504.0 263.9 501.7C283.5 458.9 283.3 424.4 273.0 397.0C296.8 387.8 311.0 377.3 319.4 368.4C305.4 360.0 276.1 349.8 214.9 343.5C209.7 343.0 204.6 342.4 199.7 341.8C240.1 365.7 276.9 410.1 255.0 491.8C212.9 648.9 268.9 660.7 268.9 660.7C268.9 660.7 158.9 639.6 150.0 522.6C33.7 532.1 36.1 578.0 36.1 578.0C36.1 578.0 27.2 454.4 156.7 422.0Z');
+    const CYCLE = FORM + HOLD + SCATTER + REST;
 
     // Deterministic random so the S looks the same on every visit.
     let seed = 7;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-    // Sample target points evenly inside the outline.
-    const probe = document.createElement('canvas').getContext('2d');
-    const targets = [];
-    while (targets.length < COUNT) {
-      const x = 30 + rand() * 310, y = 8 + rand() * 656;
-      if (probe.isPointInPath(S_PATH, x, y)) targets.push([x, y]);
+    // Particles land on the ink of the stripes themselves (read from the
+    // artwork), so the dotted S already carries the striped texture and
+    // dissolves into the art instead of swapping for it.
+    function sampleTargets() {
+      const SC = 2, c = document.createElement('canvas');
+      c.width = VB_W * SC; c.height = VB_H * SC;
+      const g = c.getContext('2d');
+      g.drawImage(art, 0, 0, c.width, c.height);
+      const data = g.getImageData(0, 0, c.width, c.height).data;
+      const out = [];
+      let guard = 0;
+      while (out.length < COUNT && guard++ < 400000) {
+        const x = rand() * c.width | 0, y = rand() * c.height | 0;
+        if (data[(y * c.width + x) * 4 + 3] > 140) out.push([x / SC, y / SC]);
+      }
+      return out;
     }
 
-    // Scatter field (artwork units, relative to the S). Wider than tall so
-    // the flock spreads across the page rather than off the top and bottom.
-    // Side by side, the field is pushed left so the flock stays off the text.
-    let fieldW = 2.6, fieldH = 1.35, shift = 0;
-    function scatterPoint() {
-      const a = rand() * Math.PI * 2, r = Math.sqrt(rand());
-      return [VB_W / 2 + shift + Math.cos(a) * r * VB_W * fieldW / 2,
-              VB_H / 2 + Math.sin(a) * r * VB_H * fieldH / 2];
+    // Scatter field (artwork units, relative to the S). Side by side it's
+    // pushed left so the flock stays off the text.
+    const fieldW = 2.6, fieldH = 1.35;
+    let shift = 0;
+    let P = [];
+    function buildParticles(targets) {
+      P = targets.map(([tx, ty]) => {
+        const a = rand() * Math.PI * 2, r = Math.sqrt(rand());
+        return {
+          tx, ty,
+          ux: Math.cos(a) * r, uy: Math.sin(a) * r,   // place in the scatter field (unit disc)
+          delay: rand() * 0.38,
+          bend: (rand() - 0.5) * 2,
+          phase: rand() * Math.PI * 2,
+          speed: 0.5 + rand() * 0.6,
+          size: 0.85 + rand() * 0.8,
+        };
+      });
     }
 
-    const P = targets.map(([tx, ty], i) => ({
-      tx, ty,
-      sx: 0, sy: 0,
-      delay: rand() * 0.38,             // staggered arrival
-      bend: (rand() - 0.5) * 2,          // curve of each flight path
-      phase: rand() * Math.PI * 2,
-      speed: 0.6 + rand() * 0.8,
-      size: 0.9 + rand() * 0.9,
-    }));
-    function newScatter() { for (const p of P) { const s = scatterPoint(); p.sx = s[0]; p.sy = s[1]; } }
-    newScatter();
-
-    // Canvas covers the scatter field around the S.
     let scale = 1, dpr = 1, cw = 0, ch = 0;
     function layoutCanvas() {
       const h = mark.offsetHeight;
@@ -203,46 +207,57 @@
       shift = stacked.matches ? 0 : -VB_W * 0.75;
       const maxW = stacked.matches ? window.innerWidth : window.innerWidth * 0.95;
       cw = Math.min(VB_W * scale * fieldW + 40, maxW);
-      canvas.style.transform = `translate(calc(-50% + ${shift * scale}px), -50%)`;
       ch = VB_H * scale * fieldH + 40;
       canvas.style.width = cw + 'px';
       canvas.style.height = ch + 'px';
+      canvas.style.transform = `translate(calc(-50% + ${shift * scale}px), -50%)`;
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
     }
 
+    const clamp01 = v => Math.min(Math.max(v, 0), 1);
     const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const smooth = (a, b, v) => { const x = clamp01((v - a) / (b - a)); return x * x * (3 - 2 * x); };
 
-    // Position of a particle at gather-progress g (0 = scattered, 1 = in the S).
-    function pos(p, g, t) {
-      const u = Math.min(Math.max((g - p.delay) / (1 - 0.38), 0), 1);
-      const e = ease(u);
-      // Quadratic curve from scatter to target, bowed sideways, all bowing
-      // the same way so the flock swirls together.
-      const mx = (p.sx + p.tx) / 2, my = (p.sy + p.ty) / 2;
-      const dx = p.tx - p.sx, dy = p.ty - p.sy;
-      const cx = mx - dy * 0.35 * (0.6 + p.bend * 0.4);
-      const cy = my + dx * 0.35 * (0.6 + p.bend * 0.4);
-      const k = 1 - e;
-      let x = k * k * p.sx + 2 * k * e * cx + e * e * p.tx;
-      let y = k * k * p.sy + 2 * k * e * cy + e * e * p.ty;
-      // Gentle drifting while away from the S, fading out on arrival.
-      const w = k * 14;
-      x += Math.sin(t * p.speed + p.phase) * w;
-      y += Math.cos(t * p.speed * 0.8 + p.phase) * w;
+    // Where a particle waits while scattered. The whole field turns slowly
+    // and each particle drifts on its own, so the flock is always alive and
+    // the loop never resets anyone's position.
+    function homePos(p, t) {
+      const rot = Math.sin(t * 0.11) * 0.35 + t * 0.02;
+      const cos = Math.cos(rot), sin = Math.sin(rot);
+      let x = p.ux * cos - p.uy * sin, y = p.ux * sin + p.uy * cos;
+      x = VB_W / 2 + shift + x * VB_W * fieldW / 2;
+      y = VB_H / 2 + y * VB_H * fieldH / 2;
+      x += Math.sin(t * p.speed + p.phase) * 16;
+      y += Math.cos(t * p.speed * 0.8 + p.phase) * 16;
       return [x, y];
     }
 
-    function draw(g, t, alpha) {
+    // g: 0 = scattered, 1 = in the S.
+    function pos(p, g, t) {
+      const e = ease(clamp01((g - p.delay) / (1 - 0.38)));
+      const [sx, sy] = homePos(p, t);
+      if (e <= 0) return [sx, sy];
+      if (e >= 1) return [p.tx, p.ty];
+      const mx = (sx + p.tx) / 2, my = (sy + p.ty) / 2;
+      const dx = p.tx - sx, dy = p.ty - sy;
+      const bow = 0.35 * (0.6 + p.bend * 0.4);
+      const cx = mx - dy * bow, cy = my + dx * bow;
+      const k = 1 - e;
+      return [k * k * sx + 2 * k * e * cx + e * e * p.tx,
+              k * k * sy + 2 * k * e * cy + e * e * p.ty];
+    }
+
+    function draw(g, t, dotAlpha, dotScale) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (alpha <= 0) return;
+      if (dotAlpha <= 0.002) return;
       const ox = (cw - VB_W * scale) / 2 - shift * scale, oy = (ch - VB_H * scale) / 2;
       ctx.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = dotAlpha;
       ctx.fillStyle = '#012114';
       ctx.beginPath();
-      const r = Math.max(scale * 2.1, 0.9);
+      const r = Math.max(scale * 2.1, 0.9) * dotScale;
       for (const p of P) {
         const [x, y] = pos(p, g, t);
         const px = x * scale, py = y * scale, pr = r * p.size;
@@ -252,43 +267,46 @@
       ctx.fill();
     }
 
+    // State at time c within a cycle. The second half of the cycle mirrors
+    // the first, so gathering and scattering match exactly.
+    function state(c) {
+      // How far the flock has gathered.
+      let g;
+      if (c < FORM) g = c / FORM;
+      else if (c < FORM + HOLD) g = 1;
+      else if (c < FORM + HOLD + SCATTER) g = 1 - (c - FORM - HOLD) / SCATTER;
+      else g = 0;
+      // How "solid" the S is: begins as the last particles settle, completes
+      // a little into the hold, and reverses symmetrically before scattering.
+      const inHold = c - FORM, toEnd = FORM + HOLD - c;
+      const solidIn = smooth(-BLEND * 0.6, BLEND, inHold);
+      const solidOut = smooth(-BLEND * 0.6, BLEND, toEnd);
+      const solid = Math.min(solidIn, solidOut);
+      return { g, solid };
+    }
+
+    function start() {
+      buildParticles(sampleTargets());
+      sizeMark();
+      if (reduced) { art.style.opacity = 1; return; }
+      const t0 = performance.now() + 300;
+      function frame(now) {
+        const t = Math.max((now - t0) / 1000, 0);
+        const { g, solid } = state(t % CYCLE);
+        art.style.opacity = solid.toFixed(3);
+        // Dots shrink slightly and fade as the art comes through.
+        draw(g, t, 1 - solid, 1 - solid * 0.35);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
     sizeMark();
-    newScatter();
     window.addEventListener('resize', sizeMark);
     stacked.addEventListener('change', sizeMark);
     if (document.fonts) document.fonts.ready.then(sizeMark);
     if (window.ResizeObserver) new ResizeObserver(() => { if (!stacked.matches) sizeMark(); }).observe(copy);
-
-    if (reduced) { mark.classList.add('is-solid'); return; }
-
-    // Phases: form → hold (solid art) → scatter → rest → form …
-    const CYCLE = FORM + HOLD + SCATTER + REST;
-    let start = performance.now() + 400, lastCycle = 0;
-    function frame(now) {
-      const t = (now - start) / 1000;
-      if (t < 0) { draw(0, 0, 1); requestAnimationFrame(frame); return; }
-      const cycle = Math.floor(t / CYCLE);
-      if (cycle !== lastCycle) { lastCycle = cycle; newScatter(); }
-      const c = t - cycle * CYCLE;
-      let g, alpha = 1, solid = false;
-      if (c < FORM) {
-        g = c / FORM;
-      } else if (c < FORM + HOLD) {
-        g = 1; solid = true;
-        const into = c - FORM, left = FORM + HOLD - c;
-        // Particles fade out as the art fades in, and back before scattering.
-        alpha = into < CROSSFADE ? 1 - into / CROSSFADE : left < CROSSFADE ? 1 - left / CROSSFADE : 0;
-        if (left < CROSSFADE) solid = false;
-      } else if (c < FORM + HOLD + SCATTER) {
-        g = 1 - (c - FORM - HOLD) / SCATTER;
-      } else {
-        g = 0;
-      }
-      mark.classList.toggle('is-solid', solid);
-      draw(g, t, alpha);
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
+    if (art.complete && art.naturalWidth) start(); else art.addEventListener('load', start, { once: true });
   })();
   </script>
 </body>
