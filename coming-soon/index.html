@@ -26,18 +26,38 @@
     :root { --paper: #fffdeb; --ink: #012114; --ink-60: rgba(1, 33, 20, 0.6); }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: 'Inter', system-ui, sans-serif; }
-    body { min-height: 100vh; min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto; }
+    body { min-height: 100vh; min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto; overflow-x: hidden; }
     a { color: inherit; }
 
-    header { display: flex; justify-content: center; padding: clamp(32px, 5vw, 60px) 24px 0; }
+    header { position: relative; z-index: 2; display: flex; justify-content: center; padding: clamp(28px, 4.5vw, 60px) 24px 0; }
     header img { height: clamp(22px, 2vw, 28px); width: auto; }
 
     main {
-      display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center;
-      gap: clamp(32px, 6vw, 110px); padding: 48px clamp(24px, 5vw, 80px);
+      display: grid; grid-template-columns: auto auto; align-items: center; align-content: center; justify-content: center;
+      gap: clamp(32px, 6vw, 110px); padding: clamp(24px, 4vh, 48px) clamp(24px, 5vw, 80px);
     }
-    .mark { width: clamp(120px, 15vw, 250px); height: auto; animation: rise 1.2s cubic-bezier(.2,.7,.2,1) both; }
-    .copy { max-width: 560px; animation: rise 1.2s .15s cubic-bezier(.2,.7,.2,1) both; }
+
+    /* The S. Its height is set by script to match the text column on wide
+       screens, and to a share of the viewport height when stacked, so it
+       always sizes to the space it has. The fallback values below apply
+       until the script runs (and if it never does). */
+    .mark {
+      position: relative;
+      height: clamp(220px, 48vh, 524px);
+      aspect-ratio: 370 / 673;
+    }
+    .mark__art {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      transition: opacity 1.2s ease;
+    }
+    .mark__particles {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 0;
+    }
+    .js .mark__art { opacity: 0; }
+    .js .mark.is-solid .mark__art { opacity: 1; }
+
+    .copy { position: relative; z-index: 1; max-width: 560px; animation: rise 1.2s .15s cubic-bezier(.2,.7,.2,1) both; }
     .label {
       display: inline-block; margin: 0 0 24px; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 6px;
       font-size: 13px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase;
@@ -54,19 +74,28 @@
     .links a { color: var(--ink-60); text-decoration: none; }
     .links a:hover { color: var(--ink); text-decoration: underline; }
 
-    footer { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 24px 24px; }
+    footer { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 24px 24px; }
     footer img { width: 40px; height: auto; }
     footer p { margin: 0; font-size: 9px; font-weight: 600; letter-spacing: .04em; }
 
     @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .mark, .copy { animation: none; } }
 
     @media (max-width: 760px) {
-      main { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 36px; padding: 32px 24px 48px; }
-      .mark { width: 96px; }
+      main { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: clamp(20px, 3.5vh, 36px); }
+      .mark { height: clamp(150px, 26vh, 300px); }
       .links { justify-content: center; }
+      .label { margin-bottom: 18px; }
+      h1 { margin-bottom: 20px; }
+      .lede { margin-bottom: 24px; }
+      .links { margin-top: 28px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .copy { animation: none; }
+      .js .mark__art { opacity: 1; }
     }
   </style>
+  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
   <header>
@@ -74,7 +103,10 @@
   </header>
 
   <main>
-    <img class="mark" src="/brand/s-mark-static.svg" alt="" width="250" height="524" />
+    <div class="mark" aria-hidden="true">
+      <canvas class="mark__particles"></canvas>
+      <img class="mark__art" src="/brand/s-striped.svg" alt="" width="370" height="673" />
+    </div>
     <div class="copy">
       <p class="label">New site coming soon</p>
       <h1>Where brands become experiences.</h1>
@@ -92,5 +124,172 @@
     <img src="/brand/ghasfur.svg" alt="" width="40" height="22" />
     <p>©2026 ALL RIGHTS RESERVED / STUDIO/STURNELL</p>
   </footer>
+
+  <script>
+  (() => {
+    const mark = document.querySelector('.mark');
+    const copy = document.querySelector('.copy');
+    const canvas = document.querySelector('.mark__particles');
+    const ctx = canvas.getContext('2d');
+    const stacked = window.matchMedia('(max-width: 760px)');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ── Sizing: the S matches the height of the text column side by side,
+    //    and takes a share of the screen height when stacked. ──
+    const VB_W = 370, VB_H = 673;
+    function sizeMark() {
+      let h;
+      if (stacked.matches) {
+        h = Math.min(Math.max(window.innerHeight * 0.26, 150), 300);
+      } else {
+        h = Math.min(copy.offsetHeight, window.innerHeight * 0.68, 620);
+        h = Math.max(h, 220);
+      }
+      mark.style.height = h + 'px';
+      layoutCanvas();
+    }
+
+    // ── Murmuration ──
+    // Timing (seconds). Particles gather slowly, the S holds as solid art
+    // for 30s, then they scatter at the same pace they gathered, drift a
+    // moment, and the cycle repeats.
+    const FORM = 7, HOLD = 30, SCATTER = FORM, REST = 4;
+    const CROSSFADE = 1.2;
+    const COUNT = 1400;
+
+    // Outline of the S (from the Figma mask), in the artwork's 370×673 units.
+    const S_PATH = new Path2D('M156.7 422.0C158.2 373.0 148.5 346.0 139.0 331.4C80.3 317.4 52.2 295.0 40.6 260.2C38.4 253.5 36.7 249.5 36.3 244.0C36.3 243.8 36.3 243.6 36.3 243.4C36.2 242.9 36.2 242.3 36.1 241.3C34.8 223.9 25.8 98.8 187.9 79.6C326.5 63.3 331.6 10.2 331.6 10.2C331.6 10.2 358.1 184.2 195.6 184.2C133.6 184.2 95.9 195.0 72.9 207.4C97.7 221.0 139.3 232.5 208.9 232.6C319.1 232.9 332.5 322.6 333.0 362.9C334.5 397.4 330.2 477.7 260.8 508.5C261.8 506.3 262.9 504.0 263.9 501.7C283.5 458.9 283.3 424.4 273.0 397.0C296.8 387.8 311.0 377.3 319.4 368.4C305.4 360.0 276.1 349.8 214.9 343.5C209.7 343.0 204.6 342.4 199.7 341.8C240.1 365.7 276.9 410.1 255.0 491.8C212.9 648.9 268.9 660.7 268.9 660.7C268.9 660.7 158.9 639.6 150.0 522.6C33.7 532.1 36.1 578.0 36.1 578.0C36.1 578.0 27.2 454.4 156.7 422.0Z');
+
+    // Deterministic random so the S looks the same on every visit.
+    let seed = 7;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+    // Sample target points evenly inside the outline.
+    const probe = document.createElement('canvas').getContext('2d');
+    const targets = [];
+    while (targets.length < COUNT) {
+      const x = 30 + rand() * 310, y = 8 + rand() * 656;
+      if (probe.isPointInPath(S_PATH, x, y)) targets.push([x, y]);
+    }
+
+    // Scatter field (artwork units, relative to the S). Wider than tall so
+    // the flock spreads across the page rather than off the top and bottom.
+    // Side by side, the field is pushed left so the flock stays off the text.
+    let fieldW = 2.6, fieldH = 1.35, shift = 0;
+    function scatterPoint() {
+      const a = rand() * Math.PI * 2, r = Math.sqrt(rand());
+      return [VB_W / 2 + shift + Math.cos(a) * r * VB_W * fieldW / 2,
+              VB_H / 2 + Math.sin(a) * r * VB_H * fieldH / 2];
+    }
+
+    const P = targets.map(([tx, ty], i) => ({
+      tx, ty,
+      sx: 0, sy: 0,
+      delay: rand() * 0.38,             // staggered arrival
+      bend: (rand() - 0.5) * 2,          // curve of each flight path
+      phase: rand() * Math.PI * 2,
+      speed: 0.6 + rand() * 0.8,
+      size: 0.9 + rand() * 0.9,
+    }));
+    function newScatter() { for (const p of P) { const s = scatterPoint(); p.sx = s[0]; p.sy = s[1]; } }
+    newScatter();
+
+    // Canvas covers the scatter field around the S.
+    let scale = 1, dpr = 1, cw = 0, ch = 0;
+    function layoutCanvas() {
+      const h = mark.offsetHeight;
+      scale = h / VB_H;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      shift = stacked.matches ? 0 : -VB_W * 0.75;
+      const maxW = stacked.matches ? window.innerWidth : window.innerWidth * 0.95;
+      cw = Math.min(VB_W * scale * fieldW + 40, maxW);
+      canvas.style.transform = `translate(calc(-50% + ${shift * scale}px), -50%)`;
+      ch = VB_H * scale * fieldH + 40;
+      canvas.style.width = cw + 'px';
+      canvas.style.height = ch + 'px';
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
+    }
+
+    const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+    // Position of a particle at gather-progress g (0 = scattered, 1 = in the S).
+    function pos(p, g, t) {
+      const u = Math.min(Math.max((g - p.delay) / (1 - 0.38), 0), 1);
+      const e = ease(u);
+      // Quadratic curve from scatter to target, bowed sideways, all bowing
+      // the same way so the flock swirls together.
+      const mx = (p.sx + p.tx) / 2, my = (p.sy + p.ty) / 2;
+      const dx = p.tx - p.sx, dy = p.ty - p.sy;
+      const cx = mx - dy * 0.35 * (0.6 + p.bend * 0.4);
+      const cy = my + dx * 0.35 * (0.6 + p.bend * 0.4);
+      const k = 1 - e;
+      let x = k * k * p.sx + 2 * k * e * cx + e * e * p.tx;
+      let y = k * k * p.sy + 2 * k * e * cy + e * e * p.ty;
+      // Gentle drifting while away from the S, fading out on arrival.
+      const w = k * 14;
+      x += Math.sin(t * p.speed + p.phase) * w;
+      y += Math.cos(t * p.speed * 0.8 + p.phase) * w;
+      return [x, y];
+    }
+
+    function draw(g, t, alpha) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (alpha <= 0) return;
+      const ox = (cw - VB_W * scale) / 2 - shift * scale, oy = (ch - VB_H * scale) / 2;
+      ctx.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#012114';
+      ctx.beginPath();
+      const r = Math.max(scale * 2.1, 0.9);
+      for (const p of P) {
+        const [x, y] = pos(p, g, t);
+        const px = x * scale, py = y * scale, pr = r * p.size;
+        ctx.moveTo(px + pr, py);
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+
+    sizeMark();
+    newScatter();
+    window.addEventListener('resize', sizeMark);
+    stacked.addEventListener('change', sizeMark);
+    if (document.fonts) document.fonts.ready.then(sizeMark);
+    if (window.ResizeObserver) new ResizeObserver(() => { if (!stacked.matches) sizeMark(); }).observe(copy);
+
+    if (reduced) { mark.classList.add('is-solid'); return; }
+
+    // Phases: form → hold (solid art) → scatter → rest → form …
+    const CYCLE = FORM + HOLD + SCATTER + REST;
+    let start = performance.now() + 400, lastCycle = 0;
+    function frame(now) {
+      const t = (now - start) / 1000;
+      if (t < 0) { draw(0, 0, 1); requestAnimationFrame(frame); return; }
+      const cycle = Math.floor(t / CYCLE);
+      if (cycle !== lastCycle) { lastCycle = cycle; newScatter(); }
+      const c = t - cycle * CYCLE;
+      let g, alpha = 1, solid = false;
+      if (c < FORM) {
+        g = c / FORM;
+      } else if (c < FORM + HOLD) {
+        g = 1; solid = true;
+        const into = c - FORM, left = FORM + HOLD - c;
+        // Particles fade out as the art fades in, and back before scattering.
+        alpha = into < CROSSFADE ? 1 - into / CROSSFADE : left < CROSSFADE ? 1 - left / CROSSFADE : 0;
+        if (left < CROSSFADE) solid = false;
+      } else if (c < FORM + HOLD + SCATTER) {
+        g = 1 - (c - FORM - HOLD) / SCATTER;
+      } else {
+        g = 0;
+      }
+      mark.classList.toggle('is-solid', solid);
+      draw(g, t, alpha);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+  </script>
 </body>
 </html>
